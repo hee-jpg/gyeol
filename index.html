@@ -83,10 +83,9 @@ button,input,select{font:inherit;color:inherit}
 .track i::after{content:"";position:absolute;right:-7px;top:-5px;width:15px;height:15px;border-radius:50%;background:#fff;border:2px solid var(--sage);box-shadow:0 1px 3px rgba(17,17,17,.18)}
 .track i.c::after{border-color:var(--rose)}
 .track em{position:absolute;top:-5px;bottom:-5px;left:70%;border-left:1.5px dashed #bdbdbd}
-.row input{grid-column:2;grid-row:1;width:100%;height:30px;margin:0;opacity:0;cursor:ew-resize}
 .num{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
 .bd{font-size:11px;font-weight:700;text-align:center;border-radius:6px;padding:3px 0}
-.bd.주의{background:var(--rose);color:#fff}.bd.관심{background:var(--roset);color:var(--rose)}.bd.유지{background:var(--saget);color:var(--sage)}
+.bd.주의{background:var(--rose);color:#fff}.bd.관심{background:var(--roset);color:var(--rose)}.bd.유지,.bd.양호{background:var(--saget);color:var(--sage)}
 .note{font-size:12px;color:var(--mute);margin-top:8px}
 /* 루틴 */
 .pc{padding:0;overflow:hidden}
@@ -175,28 +174,28 @@ th.pk{color:var(--ink);text-decoration:underline}
       <div class="seg" id="seg"></div>
       <div class="h"><div><h2>오늘의 루틴</h2><p>점수로 고른 토너 · 세럼 · 크림</p></div></div>
       <div class="card" id="mini" style="padding:8px 16px"></div>
-      <div class="h"><div><h2>항목별 점수</h2><p>점선은 관리 기준 70점. 막대를 밀면 루틴이 바로 바뀌어요.</p></div></div>
+      <div class="h"><div><h2>항목별 점수</h2><p>단계는 결과지 그대로. 관심 · 주의 = 관리가 필요</p></div></div>
       <div class="card" style="padding:8px 16px"><div id="scores"></div></div>
-      <p class="note" style="margin:0 4px">단계: 55점 미만 주의, 70점 미만 관심, 그 이상 유지</p>
+      <p class="note" style="margin:0 4px">점선은 목표 점수 70점 (측정항목 관리기준점수)</p>
     </section>
 
     <!-- 루틴 -->
     <section class="pg" data-p="routine" hidden>
-      <div class="h"><div><h2>맞춤 루틴</h2><p>관리가 필요한 항목 → 성분 → 그 성분이 든 제품</p></div></div>
+      <div class="h"><div><h2>맞춤 루틴</h2><p>관리가 필요한 항목 → 성분 → 그 성분이 든 제품</p><p class="note" id="rid" style="margin:4px 0 0"></p></div></div>
       <div id="prods" class="pg"></div>
     </section>
 
     <!-- 성분 -->
     <section class="pg" data-p="why" hidden>
-      <div class="h"><div><h2>성분 필요도</h2><p>필요도 = Σ (70 − 점수) ÷ 우선순위</p></div></div>
+      <div class="h"><div><h2>성분 필요도</h2><p>필요도 = Σ (목표 70 − 점수) ÷ 우선순위, 관심 · 주의 항목만</p></div></div>
       <div class="card"><div id="need"></div><div class="calc" id="calc"></div></div>
-      <div class="h"><div><h2>단계별 후보</h2><p>매칭점수 = 필요도 합 + 피부타입 − 민감 · 자극</p></div></div>
+      <div class="h"><div><h2>단계별 후보</h2><p id="fx"></p></div></div>
       <div class="card" id="cands" style="padding-top:6px"></div>
     </section>
 
     <!-- 기록 -->
     <section class="pg" data-p="log" hidden>
-      <div class="h"><div><h2>사용 후기</h2><p>자극이 있었던 제품은 다음 추천에서 빠져요</p></div></div>
+      <div class="h"><div><h2>사용 후기</h2><p>자극이 있었던 제품은 빼고 새 추천을 만들어요</p></div></div>
       <div class="card">
         <label class="l" for="rp" style="margin-top:0">제품</label><select id="rp"></select>
         <label class="l">만족도</label><div class="stars" id="stars"></div>
@@ -205,7 +204,7 @@ th.pk{color:var(--ink);text-decoration:underline}
         <p class="ok" id="rok"></p>
       </div>
       <div class="card" id="revs" style="padding:6px 16px"></div>
-      <div class="h"><div><h2>재측정 비교</h2><p>2025.11.21 → 2026.02.20, 루틴 석 달 사용 후</p></div></div>
+      <div class="h"><div><h2>재측정 비교</h2><p>2025.11.21 → 2026.02.20, 재측정 점수는 시연용 가상 값</p></div></div>
       <div class="card" style="padding:6px 16px"><div id="cmp"></div></div>
       <p class="note" id="cmpmsg" style="margin:0 4px"></p>
     </section>
@@ -228,90 +227,116 @@ th.pk{color:var(--ink);text-decoration:underline}
 
 <script>
 {
+// ── 데이터: ERD 14개 테이블과 같은 칼럼 (gyeol.db와 같은 값) ──
 const 측정기관=[{기관ID:'C01',기관명:'검진센터 A',지점:'서울서부'}];
 const 회원=[{회원ID:'M001',출생연도:2005,피부고민:'모공·블랙헤드'}];
-const 측정=[{측정ID:'S01',회원ID:'M001',기관ID:'C01',측정일시:'2025-11-21',피부타입:'복합성',피부나이:24,피부톤:'밝은 웜톤'},
- {측정ID:'S02',회원ID:'M001',기관ID:'C01',측정일시:'2026-02-20',피부타입:'복합성',피부나이:23,피부톤:'밝은 웜톤'}];
+const 측정=[{측정ID:'S01',회원ID:'M001',기관ID:'C01',측정일시:'2025-11-21',피부타입:'복합성'},
+ {측정ID:'S02',회원ID:'M001',기관ID:'C01',측정일시:'2026-02-20',피부타입:'복합성'}];
+const 화면={S01:{피부나이:24},S02:{피부나이:23}};   // 화면 표시용 (DB 밖)
 const 측정항목=['모공','블랙헤드','색소스팟','주름','포르피린','민감도','다크서클'].map((n,i)=>({항목코드:'I'+(i+1),항목명:n,관리기준점수:70}));
-const base={S01:[51,40,87,90,91,88,65],S02:[63,55,88,90,92,89,66]};
-let 측정결과=[];
+// 점수·단계: S01은 실제 결과지 그대로 (모공 51 주의, 블랙헤드 40 관심), S02는 가상
+const base={S01:[[51,'주의'],[40,'관심'],[87,'유지'],[90,'유지'],[91,'유지'],[88,'유지'],[65,'유지']],
+            S02:[[63,'관심'],[55,'관심'],[88,'유지'],[90,'유지'],[92,'유지'],[89,'유지'],[66,'유지']]};
+const 측정결과=[];Object.entries(base).forEach(([m,a])=>a.forEach(([v,st],i)=>측정결과.push({측정ID:m,항목코드:'I'+(i+1),점수:v,단계:st})));
 const ingN=['BHA','나이아신아마이드','녹차추출물','티트리','비타민C','펩타이드','레티놀','판테놀','병풀','히알루론산','세라마이드'];
 const 성분=ingN.map((n,i)=>({성분코드:'G'+String(i+1).padStart(2,'0'),성분명:n,민감주의여부:n==='레티놀'||n==='BHA'?'Y':'N'}));
 const G=n=>성분.find(g=>g.성분명===n).성분코드, GN=c=>성분.find(g=>g.성분코드===c).성분명;
+const 추천모델=[{모델ID:'R-v1',규칙버전:'v1.0',적용일:'2025-11-01',배합가중치:0.6,피부타입가점:3,민감감점:10}];
 const mapRaw={모공:['BHA','나이아신아마이드','녹차추출물'],블랙헤드:['BHA','티트리'],색소스팟:['나이아신아마이드','비타민C'],주름:['레티놀','펩타이드'],포르피린:['티트리','녹차추출물'],민감도:['판테놀','병풀'],다크서클:['비타민C','펩타이드']};
 const 추천규칙=[];측정항목.forEach(it=>mapRaw[it.항목명].forEach((g,k)=>추천규칙.push({모델ID:'R-v1',항목코드:it.항목코드,성분코드:G(g),우선순위:k+1})));
-const P=[['토너','온새미','BHA 포어 클리어 토너',['BHA','녹차추출물','판테놀'],'복합성·지성',18000,'200ml'],['토너','누리랩','히알루론 수분 토너',['히알루론산','판테놀'],'건성·복합성',16000,'250ml'],['토너','솔다움','티트리 진정 토너',['티트리','병풀'],'지성',15000,'200ml'],['토너','하늘결','비타C 브라이트 토너',['비타민C','나이아신아마이드'],'모든피부',19000,'150ml'],['토너','디어스킨','시카 카밍 토너',['병풀','판테놀'],'민감성',17000,'200ml'],
- ['세럼','온새미','나이아신아마이드 10 세럼',['나이아신아마이드','녹차추출물'],'복합성·지성',24000,'30ml'],['세럼','누리랩','BHA 블랙헤드 세럼',['BHA','티트리'],'지성·복합성',26000,'30ml'],['세럼','하늘결','비타민C 15 세럼',['비타민C','펩타이드'],'모든피부',29000,'30ml'],['세럼','마루','레티놀 0.1 세럼',['레티놀','펩타이드'],'건성·복합성',32000,'30ml'],['세럼','디어스킨','판테놀 리페어 세럼',['판테놀','병풀','히알루론산'],'민감성',22000,'40ml'],
- ['크림','누리랩','세라마이드 배리어 크림',['세라마이드','판테놀'],'건성',25000,'50ml'],['크림','온새미','그린티 오일컨트롤 젤크림',['녹차추출물','나이아신아마이드','히알루론산'],'복합성·지성',23000,'50ml'],['크림','솔다움','티트리 수분 젤크림',['티트리','히알루론산'],'지성·복합성',21000,'50ml'],['크림','마루','펩타이드 탄력 크림',['펩타이드','세라마이드'],'건성·모든피부',34000,'50ml'],['크림','디어스킨','시카 진정 크림',['병풀','판테놀'],'민감성',24000,'50ml']];
-const 제품=P.map((p,i)=>({제품코드:'P'+String(i+1).padStart(2,'0'),브랜드:p[1],제품명:p[2],제품유형:p[0],적합피부타입:p[4],가격:p[5]}));
-const vol={};P.forEach((p,i)=>vol[제품[i].제품코드]=p[6]);
+const P=[['토너','온새미','BHA 포어 클리어 토너',['BHA','녹차추출물','판테놀'],'복합성',18000,'200ml'],['토너','누리랩','히알루론 수분 토너',['히알루론산','판테놀'],'건성',16000,'250ml'],['토너','솔다움','티트리 진정 토너',['티트리','병풀'],'지성',15000,'200ml'],['토너','하늘결','비타C 브라이트 토너',['비타민C','나이아신아마이드'],'모든피부',19000,'150ml'],['토너','디어스킨','시카 카밍 토너',['병풀','판테놀'],'민감성',17000,'200ml'],
+ ['세럼','온새미','나이아신아마이드 10 세럼',['나이아신아마이드','녹차추출물'],'복합성',24000,'30ml'],['세럼','누리랩','BHA 블랙헤드 세럼',['BHA','티트리'],'복합성',26000,'30ml'],['세럼','하늘결','비타민C 15 세럼',['비타민C','펩타이드'],'모든피부',29000,'30ml'],['세럼','마루','레티놀 0.1 세럼',['레티놀','펩타이드'],'건성',32000,'30ml'],['세럼','디어스킨','판테놀 리페어 세럼',['판테놀','병풀','히알루론산'],'민감성',22000,'40ml'],
+ ['크림','누리랩','세라마이드 배리어 크림',['세라마이드','판테놀'],'건성',25000,'50ml'],['크림','온새미','그린티 오일컨트롤 젤크림',['녹차추출물','나이아신아마이드','히알루론산'],'복합성',23000,'50ml'],['크림','솔다움','티트리 수분 젤크림',['티트리','히알루론산'],'지성',21000,'50ml'],['크림','마루','펩타이드 탄력 크림',['펩타이드','세라마이드'],'건성',34000,'50ml'],['크림','디어스킨','시카 진정 크림',['병풀','판테놀'],'민감성',24000,'50ml']];
+const 제품=P.map((p,i)=>({제품코드:'P'+String(i+1).padStart(2,'0'),제품명:p[2],제품유형:p[0],적합피부타입:p[4],가격:p[5]}));
+const brand={},vol={};P.forEach((p,i)=>{brand[제품[i].제품코드]=p[1];vol[제품[i].제품코드]=p[6]});   // 화면 표시용 (DB 밖)
 const 제품성분=[];P.forEach((p,i)=>p[3].forEach((g,k)=>제품성분.push({제품코드:제품[i].제품코드,성분코드:G(g),배합순서:k+1})));
-const 추천모델=[{모델ID:'R-v1',규칙버전:'v1.0',적용일:'2025-11-01'}];
-let 사용후기=[{후기ID:'V001',추천ID:'R001',제품코드:'P01',만족도:4,자극여부:'N'}];
-let 추천=[],추천근거=[],추천항목=[],cur='S01',tsel='추천항목',tab='home',star=4,zz='N';
+// 후기는 "어느 측정의 루틴에 쓴 후기인지"로 기억하고, 그려 볼 때마다 시간 순서대로 다시 쌓는다 (자극이면 새 추천ID로 재추천)
+const 기본후기=[{측정ID:'S01',제품코드:'P01',만족도:4,자극여부:'N'}];
+let 내후기=[];
+let 추천=[],추천근거=[],추천항목=[],사용후기=[],cur='S01',tsel='추천항목',tab='home',star=4,zz='N';
 const won=n=>n.toLocaleString('ko-KR')+'원';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const stage=s=>s<55?'주의':s<70?'관심':'유지';
 const $=id=>document.getElementById(id);
 const tint={토너:'#e8eff1',세럼:'#e3f1c4',크림:'#efefef'};
-function seed(){측정결과=[];Object.entries(base).forEach(([m,a])=>a.forEach((v,i)=>측정결과.push({측정ID:m,항목코드:'I'+(i+1),점수:v,단계:stage(v)})))}
+const nm=r=>측정항목.find(q=>q.항목코드===r.항목코드).항목명;
+const std=r=>측정항목.find(q=>q.항목코드===r.항목코드).관리기준점수;
+const flag=r=>r.단계==='관심'||r.단계==='주의';            // 결과지 설명: 관심과 주의는 관리가 필요
+const care=r=>flag(r)&&r.점수<std(r);
+const r1=x=>Math.round(x*10)/10;
+const plus14=d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+14);return t.toISOString().slice(0,10)};
+const latest=mid=>추천.filter(r=>r.측정ID===mid).slice(-1)[0];
+// recommend.sql과 같은 계산
 function score(mid){
-  const me=측정.find(m=>m.측정ID===mid),res=측정결과.filter(r=>r.측정ID===mid),need={};
-  res.forEach(r=>{const w=Math.max(0,70-r.점수);추천규칙.filter(x=>x.항목코드===r.항목코드).forEach(x=>need[x.성분코드]=(need[x.성분코드]||0)+w/x.우선순위)});
-  const sens=res.find(r=>r.항목코드==='I6').점수,bad=new Set(사용후기.filter(v=>v.자극여부==='Y').map(v=>v.제품코드));
+  const me=측정.find(m=>m.측정ID===mid),res=측정결과.filter(r=>r.측정ID===mid),M=추천모델[0],need={};
+  res.filter(care).forEach(r=>추천규칙.filter(x=>x.모델ID===M.모델ID&&x.항목코드===r.항목코드).forEach(x=>need[x.성분코드]=(need[x.성분코드]||0)+(std(r)-r.점수)/x.우선순위));
+  const sens=res.some(r=>nm(r)==='민감도'&&flag(r));
+  const bad=new Set(사용후기.filter(v=>v.자극여부==='Y'&&추천.find(c=>c.추천ID===v.추천ID).회원ID===me.회원ID).map(v=>v.제품코드));   // 이 회원의 자극 후기만
   const rows=제품.filter(p=>!bad.has(p.제품코드)).map(p=>{const gs=제품성분.filter(x=>x.제품코드===p.제품코드);let s=0,top=null,tv=0;
-    gs.forEach(x=>{const v=(need[x.성분코드]||0)*(x.배합순서<=2?1:.6);s+=v;if(v>tv){tv=v;top=x.성분코드}});
-    if(p.적합피부타입.includes(me.피부타입))s+=3;
-    if(sens<70&&gs.some(x=>성분.find(g=>g.성분코드===x.성분코드).민감주의여부==='Y'))s-=10;
-    return {p,s:Math.round(s*10)/10,top,gs}});
+    gs.forEach(x=>{const v=(need[x.성분코드]||0)*(x.배합순서<=2?1:M.배합가중치);s+=v;if(v>tv){tv=v;top=x.성분코드}});
+    if(p.적합피부타입===me.피부타입||p.적합피부타입==='모든피부')s+=M.피부타입가점;
+    if(sens&&gs.some(x=>성분.find(g=>g.성분코드===x.성분코드).민감주의여부==='Y'))s-=M.민감감점;
+    return {p,s:r1(s),top,gs}}).sort((a,c)=>c.s-a.s||a.p.제품코드.localeCompare(c.p.제품코드));
   return {need,rows};
 }
-function build(){추천=[];추천근거=[];추천항목=[];
-  측정.forEach((m,i)=>{const rid='R00'+(i+1);추천.push({추천ID:rid,측정ID:m.측정ID,회원ID:m.회원ID,기관ID:m.기관ID,모델ID:'R-v1',추천일시:m.측정일시});
-    const {need,rows}=score(m.측정ID);
-    Object.entries(need).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).forEach(([g,v])=>추천근거.push({추천ID:rid,성분코드:g,필요도:Math.round(v*10)/10}));
-    ['토너','세럼','크림'].forEach(t=>{const b=rows.filter(r=>r.p.제품유형===t).sort((a,c)=>c.s-a.s)[0];if(!b)return;
-      const items=b.top?추천규칙.filter(x=>x.성분코드===b.top).map(x=>{const r=측정결과.find(z=>z.측정ID===m.측정ID&&z.항목코드===x.항목코드);return r.점수<70?측정항목.find(q=>q.항목코드===x.항목코드).항목명+' '+r.점수+'점':null}).filter(Boolean):[];
-      추천항목.push({추천ID:rid,제품코드:b.p.제품코드,사용단계:t,매칭점수:b.s,추천사유:(items.length?items.join(', ')+' → ':'')+(b.top?GN(b.top):'기본 보습')})})});
+function recommend(mid,day){
+  const me=측정.find(m=>m.측정ID===mid),rid='R'+String(추천.length+1).padStart(3,'0');
+  추천.push({추천ID:rid,측정ID:mid,회원ID:me.회원ID,기관ID:me.기관ID,모델ID:추천모델[0].모델ID,추천일시:day});
+  const {need,rows}=score(mid),res=측정결과.filter(r=>r.측정ID===mid);
+  Object.entries(need).sort((a,b)=>b[1]-a[1]).forEach(([g,v])=>추천근거.push({추천ID:rid,성분코드:g,필요도:r1(v)}));
+  ['토너','세럼','크림'].forEach(t=>{const b=rows.find(r=>r.p.제품유형===t);if(!b)return;
+    const items=b.top?추천규칙.filter(x=>x.성분코드===b.top).map(x=>res.find(z=>z.항목코드===x.항목코드)).filter(care).map(r=>nm(r)+' '+r.점수+'점'):[];
+    추천항목.push({추천ID:rid,제품코드:b.p.제품코드,매칭점수:b.s,추천사유:(items.length?items.join(', ')+' → ':'')+(b.top?GN(b.top):'기본 보습')})});
+  return rid;
+}
+function build(){추천=[];추천근거=[];추천항목=[];사용후기=[];
+  측정.forEach(m=>{recommend(m.측정ID,m.측정일시);
+    기본후기.concat(내후기).filter(v=>v.측정ID===m.측정ID).forEach(v=>{const r=latest(m.측정ID);
+      if(!추천항목.some(x=>x.추천ID===r.추천ID&&x.제품코드===v.제품코드))return;
+      사용후기.push({후기ID:'V'+String(사용후기.length+1).padStart(3,'0'),추천ID:r.추천ID,제품코드:v.제품코드,만족도:v.만족도,자극여부:v.자극여부});
+      if(v.자극여부==='Y')recommend(m.측정ID,plus14(r.추천일시))})});
 }
 function bottle(t){const L='#111111';
   if(t==='토너')return `<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="31" y="4" width="18" height="16" rx="3" fill="${L}"/><rect x="16" y="20" width="48" height="96" rx="9" fill="#f9fbfb" stroke="${L}" stroke-width="1.6"/><rect x="24" y="56" width="32" height="30" rx="3" fill="#fff" stroke="#dfe6e8"/><text x="40" y="74" text-anchor="middle" font-size="7" fill="${L}" letter-spacing="1.5">TONER</text></svg>`;
   if(t==='세럼')return `<svg viewBox="0 0 80 120" aria-hidden="true"><ellipse cx="40" cy="14" rx="10" ry="10" fill="${L}"/><rect x="34" y="22" width="12" height="14" fill="${L}"/><rect x="20" y="36" width="40" height="80" rx="8" fill="#f6faee" stroke="${L}" stroke-width="1.6"/><rect x="27" y="64" width="26" height="28" rx="3" fill="#fff" stroke="#dcedb5"/><text x="40" y="81" text-anchor="middle" font-size="7" fill="${L}" letter-spacing="1.5">SERUM</text></svg>`;
   return `<svg viewBox="0 0 80 120" aria-hidden="true"><rect x="8" y="56" width="64" height="16" rx="4" fill="${L}"/><rect x="5" y="72" width="70" height="44" rx="10" fill="#fafafa" stroke="${L}" stroke-width="1.6"/><rect x="22" y="82" width="36" height="22" rx="3" fill="#fff" stroke="#e6e6e6"/><text x="40" y="96" text-anchor="middle" font-size="7" fill="${L}" letter-spacing="1.5">CREAM</text></svg>`}
-const nm=r=>측정항목.find(q=>q.항목코드===r.항목코드).항목명;
 function render(){
   build();
-  const me=측정.find(m=>m.측정ID===cur),rid=추천.find(r=>r.측정ID===cur).추천ID,res=측정결과.filter(r=>r.측정ID===cur);
-  const avg=Math.round(res.reduce((a,r)=>a+r.점수,0)/res.length),care=res.filter(r=>r.점수<70).sort((a,b)=>a.점수-b.점수);
-  $('meta').innerHTML=`<span>${me.측정일시.replaceAll('-','.')} 측정</span><span>${esc(측정기관[0].기관명)} ${esc(측정기관[0].지점)}</span><span>${cur==='S01'?'1차':'재측정'}</span>`;
-  const jo=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c%28?'과':'와'};const cn=care.slice(0,2).map(nm);
-  $('headline').innerHTML=care.length?(cn.length>1?`<em>${cn[0]}</em>${jo(cn[0])} <em>${cn[1]}</em>`:`<em>${cn[0]}</em>`)+`<br>관리가 필요해요`:'모든 항목이<br>기준 이상이에요';
-  $('facts').innerHTML=`<div>피부타입<b>${me.피부타입}</b></div><div>피부나이<b>${me.피부나이}살</b></div><div>관리 필요<b>${care.length}개</b></div>`;
+  const me=측정.find(m=>m.측정ID===cur),rid=latest(cur).추천ID,res=측정결과.filter(r=>r.측정ID===cur),M=추천모델[0];
+  const avg=Math.round(res.reduce((a,r)=>a+r.점수,0)/res.length),cl=res.filter(care).sort((a,b)=>a.점수-b.점수);
+  $('meta').innerHTML=`<span>${me.측정일시.replaceAll('-','.')} 측정</span><span>${esc(측정기관[0].기관명)} ${esc(측정기관[0].지점)}</span><span>${cur==='S01'?'1차':'재측정 (가상)'}</span>`;
+  const jo=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c%28?'과':'와'};const cn=cl.slice(0,2).map(nm);
+  $('headline').innerHTML=cl.length?(cn.length>1?`<em>${cn[0]}</em>${jo(cn[0])} <em>${cn[1]}</em>`:`<em>${cn[0]}</em>`)+`<br>관리가 필요해요`:'관리가 필요한<br>항목이 없어요';
+  $('facts').innerHTML=`<div>피부타입<b>${me.피부타입}</b></div><div>피부나이<b>${화면[cur].피부나이}살</b></div><div>관리 필요<b>${cl.length}개</b></div>`;
   const C=2*Math.PI*44;
   $('ring').innerHTML=`<svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="#efefef" stroke-width="9"/><circle cx="52" cy="52" r="44" fill="none" stroke="#a5d13b" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*avg/100} ${C}"/></svg><div><b>${avg}</b><small>평균 점수</small></div>`;
   $('seg').innerHTML=측정.map(m=>`<button type="button" data-m="${m.측정ID}" aria-pressed="${m.측정ID===cur}">${m.측정ID==='S01'?'1차 측정 11.21':'재측정 02.20'}</button>`).join('');
-  $('scores').innerHTML=res.map(r=>`<div class="row"><span class="n">${nm(r)}</span><div class="track"><i class="${r.점수<70?'c':''}" style="width:${r.점수}%"></i><em></em></div><input type="range" min="10" max="100" value="${r.점수}" data-i="${r.항목코드}" aria-label="${nm(r)} 점수"><span class="num">${r.점수}</span><span class="bd ${r.단계}">${r.단계}</span></div>`).join('');
+  $('scores').innerHTML=res.map(r=>`<div class="row"><span class="n">${nm(r)}</span><div class="track"><i class="${care(r)?'c':''}" style="width:${r.점수}%"></i><em style="left:${std(r)}%"></em></div><span class="num">${r.점수}</span><span class="bd ${r.단계}">${r.단계}</span></div>`).join('');
   const {need,rows}=score(cur),items=추천항목.filter(r=>r.추천ID===rid);
   $('mini').innerHTML=items.map(r=>{const p=제품.find(x=>x.제품코드===r.제품코드);return `<div class="mini" data-go="routine"><div class="th" style="background:${tint[p.제품유형]}">${bottle(p.제품유형)}</div><div><div class="st">${p.제품유형}</div><div class="nm">${esc(p.제품명)}</div></div><div class="pr">${won(p.가격)}</div></div>`}).join('');
+  const nr=추천.filter(r=>r.측정ID===cur).length;
+  $('rid').textContent=`${rid} · ${latest(cur).추천일시}`+(nr>1?` · 재추천 (이전 추천 ${추천.filter(r=>r.측정ID===cur).slice(0,-1).map(r=>r.추천ID).join(', ')} 보관)`:'');
   $('prods').innerHTML=items.map(r=>{const p=제품.find(x=>x.제품코드===r.제품코드),gs=제품성분.filter(x=>x.제품코드===p.제품코드).map(x=>GN(x.성분코드));
-    const key=r.추천사유.split(' → ').pop(),alt=rows.filter(x=>x.p.제품유형===p.제품유형&&x.p.제품코드!==p.제품코드).sort((a,b)=>b.s-a.s)[0];
-    return `<article class="card pc"><div class="pimg" style="background:${tint[p.제품유형]}"><span class="step">STEP ${['토너','세럼','크림'].indexOf(p.제품유형)+1} · ${p.제품유형}</span>${bottle(p.제품유형)}</div><div class="pb"><div class="br">${esc(p.브랜드)}</div><div class="pn">${esc(p.제품명)}</div><div style="font-weight:700">${won(p.가격)} <span class="br">${vol[p.제품코드]}</span></div><div class="tags">${gs.map(g=>`<span class="${g===key?'k':''}">${esc(g)}</span>`).join('')}<span>${esc(p.적합피부타입)}</span></div><div class="why"><b>추천 이유</b> ${esc(r.추천사유)} · 매칭점수 ${r.매칭점수}</div>${alt?`<div class="alts">다음 후보: ${esc(alt.p.제품명)} (${alt.s})</div>`:''}<div class="acts"><button class="btn l" type="button" data-rv="${p.제품코드}">후기 쓰기</button><button class="btn" type="button" data-buy="${esc(p.제품명)}">구매하기</button></div></div></article>`}).join('');
-  const ne=Object.entries(need).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),mx=ne.length?ne[0][1]:1;
-  $('need').innerHTML=ne.map(([g,v])=>`<div class="bar"><span>${GN(g)}</span><div class="t"><i style="width:${v/mx*100}%"></i></div><span class="num">${Math.round(v*10)/10}</span></div>`).join('')||'<p class="note">관리가 필요한 항목이 없어요.</p>';
-  if(ne.length){const g=ne[0][0],parts=추천규칙.filter(x=>x.성분코드===g).map(x=>{const r=res.find(z=>z.항목코드===x.항목코드);const w=Math.max(0,70-r.점수);return w?`${nm(r)} (70 − ${r.점수}) ÷ ${x.우선순위} = ${Math.round(w/x.우선순위*10)/10}`:null}).filter(Boolean);$('calc').innerHTML=`<b>${GN(g)} 계산</b><br>${parts.join('<br>')}<br>합계 <b>${Math.round(ne[0][1]*10)/10}</b>, 그래서 ${GN(g)}가 든 제품이 1순위`;$('calc').hidden=false}else $('calc').hidden=true;
-  $('cands').innerHTML=['토너','세럼','크림'].map(t=>`<div class="cg">${t}</div>`+rows.filter(r=>r.p.제품유형===t).sort((a,b)=>b.s-a.s).slice(0,3).map((r,k)=>`<div class="cand"><span class="num" style="text-align:left;color:${k?'var(--mute)':'var(--ink)'}">${k+1}</span><span style="font-weight:${k?400:600}">${esc(r.p.제품명)}</span><span class="num">${r.s}</span></div>`).join('')).join('');
+    const key=r.추천사유.split(' → ').pop(),alt=rows.filter(x=>x.p.제품유형===p.제품유형&&x.p.제품코드!==p.제품코드)[0];
+    return `<article class="card pc"><div class="pimg" style="background:${tint[p.제품유형]}"><span class="step">STEP ${['토너','세럼','크림'].indexOf(p.제품유형)+1} · ${p.제품유형}</span>${bottle(p.제품유형)}</div><div class="pb"><div class="br">${esc(brand[p.제품코드])}</div><div class="pn">${esc(p.제품명)}</div><div style="font-weight:700">${won(p.가격)} <span class="br">${vol[p.제품코드]}</span></div><div class="tags">${gs.map(g=>`<span class="${g===key?'k':''}">${esc(g)}</span>`).join('')}<span>${esc(p.적합피부타입)}</span></div><div class="why"><b>추천 이유</b> ${esc(r.추천사유)} · 매칭점수 ${r.매칭점수}</div>${alt?`<div class="alts">다음 후보: ${esc(alt.p.제품명)} (${alt.s})</div>`:''}<div class="acts"><button class="btn l" type="button" data-rv="${p.제품코드}">후기 쓰기</button><button class="btn" type="button" data-buy="${esc(p.제품명)}">구매하기</button></div></div></article>`}).join('');
+  const ne=Object.entries(need).sort((a,b)=>b[1]-a[1]),mx=ne.length?ne[0][1]:1;
+  $('need').innerHTML=ne.map(([g,v])=>`<div class="bar"><span>${GN(g)}</span><div class="t"><i style="width:${v/mx*100}%"></i></div><span class="num">${r1(v)}</span></div>`).join('')||'<p class="note">관리가 필요한 항목이 없어요.</p>';
+  if(ne.length){const g=ne[0][0],parts=추천규칙.filter(x=>x.성분코드===g).map(x=>res.find(z=>z.항목코드===x.항목코드)).map((r,k,a)=>care(r)?`${nm(r)} ${r.단계} (${std(r)} − ${r.점수}) ÷ ${추천규칙.find(x=>x.성분코드===g&&x.항목코드===r.항목코드).우선순위} = ${r1((std(r)-r.점수)/추천규칙.find(x=>x.성분코드===g&&x.항목코드===r.항목코드).우선순위)}`:null).filter(Boolean);$('calc').innerHTML=`<b>${GN(g)} 계산</b><br>${parts.join('<br>')}<br>합계 <b>${r1(ne[0][1])}</b>, 그래서 ${GN(g)}가 든 제품이 1순위`;$('calc').hidden=false}else $('calc').hidden=true;
+  $('fx').textContent=`매칭점수 = Σ (필요도 × 배합가중) + 피부타입 ${M.피부타입가점} − 민감 ${M.민감감점} (${M.모델ID} 규칙값)`;
+  $('cands').innerHTML=['토너','세럼','크림'].map(t=>`<div class="cg">${t}</div>`+rows.filter(r=>r.p.제품유형===t).slice(0,3).map((r,k)=>`<div class="cand"><span class="num" style="text-align:left;color:${k?'var(--mute)':'var(--ink)'}">${k+1}</span><span style="font-weight:${k?400:600}">${esc(r.p.제품명)}</span><span class="num">${r.s}</span></div>`).join('')).join('');
   const sel=$('rp').value;
   $('rp').innerHTML=items.map(r=>{const p=제품.find(x=>x.제품코드===r.제품코드);return `<option value="${p.제품코드}">${p.제품유형} · ${esc(p.제품명)}</option>`}).join('');
-  if(sel&&[...$('rp').options].some(o=>o.value===sel))$('rp').value=sel;
+  if(sel){const o=[...$('rp').options];if(o.some(x=>x.value===sel))$('rp').value=sel;else{const t=제품.find(x=>x.제품코드===sel).제품유형,same=o.find(x=>제품.find(y=>y.제품코드===x.value).제품유형===t);if(same)$('rp').value=same.value}}   // 재추천으로 빠진 제품이면 같은 단계의 새 제품
   $('revs').innerHTML=사용후기.slice().reverse().map(v=>{const p=제품.find(x=>x.제품코드===v.제품코드);return `<div class="rv"><span><b>${esc(p.제품명)}</b><br><small>${v.후기ID} · ${v.추천ID} · ${p.제품유형}</small></span><span style="text-align:right">${'★'.repeat(v.만족도)}<br><small class="${v.자극여부==='Y'?'y':''}">${v.자극여부==='Y'?'자극 있음':'자극 없음'}</small></span></div>`}).join('');
   const a=측정결과.filter(r=>r.측정ID==='S01'),b=측정결과.filter(r=>r.측정ID==='S02');
   $('cmp').innerHTML=a.map((r,i)=>{const v1=r.점수,v2=b[i].점수,d=v2-v1,lo=Math.min(v1,v2),hi=Math.max(v1,v2);return `<div class="cmp"><span>${측정항목[i].항목명}</span><div class="db"><s style="left:${lo}%;width:${hi-lo}%"></s><i style="left:${v1}%"></i><i class="b" style="left:${v2}%"></i></div><span class="num ${d>2?'up':'fl'}">${v1} → ${v2}</span></div>`}).join('');
   const imp=a.map((r,i)=>[측정항목[i].항목명,b[i].점수-r.점수]).filter(x=>x[1]>2);
-  $('cmpmsg').textContent=imp.length?imp.map(x=>`${x[0]} +${x[1]}점`).join(', ')+'. 지금 루틴을 다음 추천에도 유지해요.':'뚜렷한 변화가 없어 다음 추천에서 성분을 바꿔요.';
+  const p1=추천항목.filter(r=>r.추천ID===latest('S01').추천ID).map(r=>r.제품코드),p2=추천항목.filter(r=>r.추천ID===latest('S02').추천ID).map(r=>r.제품코드);
+  const ch=p2.filter(c=>!p1.includes(c)).map(c=>제품.find(x=>x.제품코드===c).제품명);
+  $('cmpmsg').textContent=(imp.length?imp.map(x=>`${x[0]} +${x[1]}점`).join(', ')+'. ':'')+(ch.length?`재측정 추천(${latest('S02').추천ID})에서 ${ch.join(', ')}(으)로 바뀌어요.`:`재측정 추천(${latest('S02').추천ID})도 지금 루틴과 같아요.`);
   $('stars').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" data-s="${n}" class="${n<=star?'on':''}" aria-label="${n}점">★</button>`).join('');
   tables();
 }
-const T={측정기관,회원,측정,측정항목,get 측정결과(){return 측정결과},성분,제품,제품성분,추천모델,추천규칙,get 추천(){return 추천},get 추천근거(){return 추천근거},get 추천항목(){return 추천항목},get 사용후기(){return 사용후기}};
+const T={측정기관,회원,측정,측정항목,측정결과,성분,제품,제품성분,추천모델,추천규칙,get 추천(){return 추천},get 추천근거(){return 추천근거},get 추천항목(){return 추천항목},get 사용후기(){return 사용후기}};
 const PK={측정기관:['기관ID'],회원:['회원ID'],측정:['측정ID'],측정항목:['항목코드'],측정결과:['측정ID','항목코드'],성분:['성분코드'],추천규칙:['모델ID','항목코드','성분코드'],제품:['제품코드'],제품성분:['제품코드','성분코드'],추천모델:['모델ID'],추천:['추천ID'],추천근거:['추천ID','성분코드'],추천항목:['추천ID','제품코드'],사용후기:['후기ID']};
 function table(rows,pk){if(!rows.length)return '';const ks=Object.keys(rows[0]);return `<table><thead><tr>${ks.map(k=>`<th class="${pk.includes(k)?'pk':''}">${k}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${ks.map(k=>`<td>${esc(r[k]??'-')}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
 function tables(){$('tl').innerHTML=Object.keys(T).map(k=>`<button type="button" data-tb="${k}" aria-pressed="${k===tsel}">${k} ${T[k].length}</button>`).join('');$('tv').innerHTML=table(T[tsel],PK[tsel])}
@@ -333,16 +358,14 @@ document.addEventListener('click',e=>{
   const by=e.target.closest('[data-buy]');if(by){toast(`${by.dataset.buy}: 시연용 앱이라 실제 구매는 되지 않아요.`);return}
   const st=e.target.closest('[data-s]');if(st){star=+st.dataset.s;document.querySelectorAll('#stars button').forEach(b=>b.classList.toggle('on',+b.dataset.s<=star));return}
   const z=e.target.closest('[data-z]');if(z){zz=z.dataset.z;document.querySelectorAll('#tog button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.z===zz));return}
-  if(e.target.closest('#save')){const rid=추천.find(r=>r.측정ID===cur).추천ID,pc=$('rp').value,p=제품.find(x=>x.제품코드===pc);
-    사용후기.push({후기ID:'V'+String(사용후기.length+1).padStart(3,'0'),추천ID:rid,제품코드:pc,만족도:star,자극여부:zz});
+  if(e.target.closest('#save')){const pc=$('rp').value,p=제품.find(x=>x.제품코드===pc),before=latest(cur).추천ID;
+    내후기.push({측정ID:cur,제품코드:pc,만족도:star,자극여부:zz});
     render();
-    const msg=zz==='Y'?`저장했어요. ${p.제품명}은 다음 추천에서 빠지고 다음 후보로 바뀌었어요.`:'저장했어요. 다음 추천에 반영할게요.';
+    const now=latest(cur).추천ID;
+    const msg=zz==='Y'&&now!==before?`저장했어요. ${p.제품명}을 빼고 새 추천 ${now}를 만들었어요.`:'저장했어요. 다음 추천에 반영할게요.';
     $('rok').textContent=msg;toast(msg);if(zz==='Y')$('dot').hidden=false;return}
 });
-let tm;document.addEventListener('input',e=>{const i=e.target.dataset.i;if(!i)return;const r=측정결과.find(z=>z.측정ID===cur&&z.항목코드===i);r.점수=+e.target.value;r.단계=stage(r.점수);
-  const row=e.target.closest('.row');row.querySelector('.num').textContent=r.점수;const bar=row.querySelector('.track i');bar.style.width=r.점수+'%';bar.className=r.점수<70?'c':'';const bd=row.querySelector('.bd');bd.textContent=r.단계;bd.className='bd '+r.단계;
-  clearTimeout(tm);tm=setTimeout(()=>{const y=$('scr').scrollTop;render();$('scr').scrollTop=y},250)});
-seed();render();
+render();
 // 보고서 화면 캡처용: 주소 끝에 ?tab=routine 처럼 붙이면 그 화면으로 시작
 try{const q=new URLSearchParams(location.search).get('tab');if(q&&titles[q])go(q)}catch(e){}
 }
